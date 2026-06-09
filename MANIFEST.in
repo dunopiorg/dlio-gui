@@ -1,0 +1,3 @@
+prune docs
+recursive-include dlio_benchmark/configs *.yaml
+recursive-include dlio_benchmark/gui/static *

@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DLIO GUI Simulator</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root { color-scheme: light; --primary:#245c43; --accent:#e8a87c; --bg:#f6f8f5; --panel:#fff; --border:#d9e2dc; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:#1d2620; }
+    header { padding:24px 32px; background:linear-gradient(135deg, var(--primary), #3e8060); color:white; }
+    header h1 { margin:0 0 8px; font-size:28px; }
+    header p { margin:0; opacity:.9; }
+    main { display:grid; grid-template-columns: 460px 1fr; gap:20px; padding:20px; }
+    section { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:18px; box-shadow:0 8px 24px rgba(0,0,0,.04); }
+    label { display:block; margin:14px 0 6px; font-weight:700; }
+    input, select, textarea, button { width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; font-size:14px; }
+    textarea { min-height:110px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    button { cursor:pointer; border:0; background:var(--primary); color:white; font-weight:800; margin-top:12px; }
+    button.secondary { background:#445; }
+    button.warn { background:#a05a21; }
+    button:hover { filter:brightness(.95); }
+    pre { white-space:pre-wrap; word-break:break-word; background:#101713; color:#d9ffe9; padding:14px; border-radius:12px; min-height:90px; max-height:520px; overflow:auto; }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+    .hint { font-size:12px; color:#66736b; margin-top:6px; }
+    .status { display:inline-block; padding:4px 9px; border-radius:999px; background:#edf3ef; color:var(--primary); font-weight:800; }
+    .error { color:#b00020; font-weight:700; }
+    .ok { color:#166534; font-weight:700; }
+    .tabs { display:flex; gap:8px; margin:8px 0 12px; }
+    .tabs button { margin:0; width:auto; padding:8px 12px; background:#e9efe9; color:#24352a; }
+    .tabs button.active { background:var(--primary); color:white; }
+    .tab-panel { display:none; }
+    .tab-panel.active { display:block; }
+    .metrics-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:18px; }
+    .metric-card { background:#f0f6f2; border:1px solid var(--border); border-radius:12px; padding:14px; text-align:center; }
+    .metric-card .val { font-size:26px; font-weight:900; color:var(--primary); }
+    .metric-card .unit { font-size:12px; color:#66736b; margin-top:2px; }
+    .metric-card .lbl { font-size:13px; font-weight:700; margin-bottom:4px; }
+    .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:12px; }
+    .chart-box { background:#f9fbf9; border:1px solid var(--border); border-radius:12px; padding:14px; }
+    .chart-box h4 { margin:0 0 10px; font-size:13px; color:#445; }
+    .results-path { display:flex; gap:8px; margin-bottom:14px; }
+    .results-path input { flex:1; margin:0; }
+    .results-path button { width:auto; margin:0; padding:10px 16px; }
+    @media (max-width: 980px) { main { grid-template-columns:1fr; } .charts-grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>DLIO GUI Simulator</h1>
+    <p>workload 선택 → 환경/주요 파라미터 설정 → command preview → 실행 로그 확인</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>실행 설정</h2>
+      <div id="health" class="hint">환경 확인 중...</div>
+
+      <div class="row">
+        <div>
+          <label>Action</label>
+          <select id="action">
+            <option value="run">DLIO 실행</option>
+            <option value="postprocess">Postprocess</option>
+          </select>
+        </div>
+        <div>
+          <label>Workload</label>
+          <select id="workload"></select>
+        </div>
+      </div>
+
+      <label>실행 모드</label>
+      <select id="mode">
+        <option value="generate">데이터 생성</option>
+        <option value="benchmark" selected>벤치마크 실행</option>
+        <option value="generate_and_benchmark">생성 + 실행</option>
+        <option value="custom">Custom override만 사용</option>
+      </select>
+
+      <div class="row">
+        <div>
+          <label>MPI 프로세스 수</label>
+          <input id="mpi_processes" type="number" value="1" min="1" />
+        </div>
+        <div>
+          <label>MPI launcher</label>
+          <input id="mpi_launcher" value="mpirun" />
+        </div>
+      </div>
+
+      <label>Output folder</label>
+      <input id="output_folder" placeholder="예: hydra_log/gui_run" />
+      <div class="hint">Postprocess action에서는 이 폴더가 필수입니다.</div>
+
+      <h3>주요 파라미터 Override</h3>
+      <div class="row">
+        <div>
+          <label>Framework</label>
+          <select id="framework">
+            <option value="">workload 기본값</option>
+            <option value="pytorch">pytorch</option>
+            <option value="tensorflow">tensorflow</option>
+          </select>
+        </div>
+        <div>
+          <label>Dataset format</label>
+          <select id="format">
+            <option value="">workload 기본값</option>
+            <option value="npz">npz</option>
+            <option value="npy">npy</option>
+            <option value="hdf5">hdf5</option>
+            <option value="tfrecord">tfrecord</option>
+            <option value="jpg">jpg</option>
+            <option value="png">png</option>
+            <option value="csv">csv</option>
+          </select>
+        </div>
+      </div>
+      <div class="row3">
+        <div><label>Batch size</label><input id="batch_size" type="number" min="1" placeholder="기본값" /></div>
+        <div><label>Epochs</label><input id="epochs" type="number" min="1" placeholder="기본값" /></div>
+        <div><label>Read threads</label><input id="read_threads" type="number" min="0" placeholder="기본값" /></div>
+      </div>
+      <div class="row">
+        <div><label>Train files</label><input id="num_files_train" type="number" min="1" placeholder="기본값" /></div>
+        <div><label>Eval files</label><input id="num_files_eval" type="number" min="1" placeholder="기본값" /></div>
+      </div>
+
+      <details id="custom-dataset-section">
+        <summary style="font-weight:700; cursor:pointer; margin:14px 0 8px; color:var(--primary)">▶ 사용자 데이터셋 설정 (Custom Dataset)</summary>
+        <div style="background:#f0f6f2; border:1px solid var(--border); border-radius:10px; padding:14px; margin-top:6px;">
+          <div class="hint" style="margin-bottom:10px;">직접 보유한 데이터셋을 사용하는 경우에 설정하세요. 아래 경로는 컨테이너 내부 경로입니다.</div>
+          <label>데이터 폴더 경로 (컨테이너 내부)</label>
+          <input id="data_folder" placeholder="예: /data/my_dataset 또는 ./data/unet3d" />
+          <div class="row" style="margin-top:8px;">
+            <div>
+              <label>파일 포맷</label>
+              <select id="custom_format">
+                <option value="">workload 기본값</option>
+                <option value="npz">npz (NumPy)</option>
+                <option value="npy">npy (NumPy)</option>
+                <option value="hdf5">hdf5</option>
+                <option value="tfrecord">tfrecord</option>
+                <option value="jpg">jpg</option>
+                <option value="png">png</option>
+                <option value="csv">csv</option>
+              </select>
+            </div>
+            <div>
+              <label>Record size (bytes)</label>
+              <input id="record_length" type="number" min="1" placeholder="예: 1048576 (1MB)" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:4px;">
+            <div>
+              <label>학습 파일 수</label>
+              <input id="custom_num_files_train" type="number" min="1" placeholder="기본값" />
+            </div>
+            <div>
+              <label>샘플/파일 수</label>
+              <input id="samples_per_file" type="number" min="1" placeholder="기본값" />
+            </div>
+          </div>
+          <div class="hint" style="margin-top:8px;">
+            💡 docker-compose.yml의 volumes에 <code>- /호스트/데이터경로:/data/my_dataset</code>를 추가하면 외부 데이터를 마운트할 수 있습니다.
+          </div>
+        </div>
+      </details>
+
+      <div class="row" style="margin-top:14px;">
+        <button class="secondary" onclick="savePreset()">Preset 저장</button>
+        <button class="secondary" onclick="loadPreset()">Preset 불러오기</button>
+      </div>
+
+      <label>추가 Hydra overrides</label>
+      <textarea id="overrides" placeholder="예:\n++workload.reader.batch_size=8\n++workload.train.epochs=2"></textarea>
+      <div class="hint">주요 파라미터 override와 합쳐져 command에 반영됩니다.</div>
+
+      <button onclick="previewCommand()">Command Preview</button>
+      <button onclick="startRun()">실행</button>
+      <button class="warn" onclick="loadWorkloadYaml()">Workload YAML 보기</button>
+      <p id="message"></p>
+    </section>
+
+    <section>
+      <h2>상태 <span id="status" class="status">idle</span></h2>
+      <div class="tabs">
+        <button id="tab-command" class="active" onclick="showTab('command')">Command</button>
+        <button id="tab-logs" onclick="showTab('logs')">Logs</button>
+        <button id="tab-yaml" onclick="showTab('yaml')">Workload YAML</button>
+        <button id="tab-runs" onclick="showTab('runs'); loadRuns()">History</button>
+        <button id="tab-results" onclick="showTab('results')">Results</button>
+      </div>
+      <div id="panel-command" class="tab-panel active"><pre id="command"></pre></div>
+      <div id="panel-logs" class="tab-panel"><pre id="logs"></pre></div>
+      <div id="panel-yaml" class="tab-panel"><pre id="yaml"></pre></div>
+      <div id="panel-runs" class="tab-panel"><pre id="runs"></pre></div>
+      <div id="panel-results" class="tab-panel">
+        <div class="results-path">
+          <input id="results_folder" placeholder="결과 폴더 경로 (예: outputs/2026-06-02/12-00-00)" />
+          <button onclick="loadResults()">불러오기</button>
+        </div>
+        <div id="results-content" style="display:none">
+          <div class="metrics-grid">
+            <div class="metric-card"><div class="lbl">Accelerator Utilization</div><div class="val" id="r-au">-</div><div class="unit">% (mean)</div></div>
+            <div class="metric-card"><div class="lbl">Throughput</div><div class="val" id="r-tput">-</div><div class="unit">samples/s (mean)</div></div>
+            <div class="metric-card"><div class="lbl">I/O Bandwidth</div><div class="val" id="r-io">-</div><div class="unit">MB/s (mean)</div></div>
+          </div>
+          <div class="metrics-grid" style="grid-template-columns:repeat(2,1fr)">
+            <div class="metric-card"><div class="lbl">Duration</div><div class="val" id="r-dur">-</div><div class="unit">seconds total</div></div>
+            <div class="metric-card"><div class="lbl">Accelerators</div><div class="val" id="r-acc">-</div><div class="unit">processes</div></div>
+          </div>
+          <div class="charts-grid">
+            <div class="chart-box"><h4>Throughput per Epoch (samples/s)</h4><canvas id="chart-tput"></canvas></div>
+            <div class="chart-box"><h4>Accelerator Utilization per Epoch (%)</h4><canvas id="chart-au"></canvas></div>
+            <div class="chart-box"><h4>Epoch Duration (s)</h4><canvas id="chart-dur"></canvas></div>
+            <div class="chart-box"><h4>I/O Bandwidth per Epoch (MB/s)</h4><canvas id="chart-io"></canvas></div>
+          </div>
+        </div>
+        <p id="results-error" class="error" style="display:none"></p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentRunId = null;
+    let pollTimer = null;
+
+    async function api(path, options = {}) {
+      const res = await fetch(path, options);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      return data;
+    }
+
+    function formOverrides() {
+      const pairs = [
+        ['framework', '++workload.framework'],
+        ['batch_size', '++workload.reader.batch_size'],
+        ['epochs', '++workload.train.epochs'],
+        ['read_threads', '++workload.reader.read_threads'],
+        ['num_files_train', '++workload.dataset.num_files_train'],
+        ['num_files_eval', '++workload.dataset.num_files_eval'],
+        // custom dataset (우선순위 높음)
+        ['custom_format', '++workload.dataset.format'],
+        ['data_folder', '++workload.dataset.data_folder'],
+        ['record_length', '++workload.dataset.record_length'],
+        ['custom_num_files_train', '++workload.dataset.num_files_train'],
+        ['samples_per_file', '++workload.dataset.num_samples_per_file'],
+        // fallback
+        ['format', '++workload.dataset.format'],
+      ];
+      const seen = new Set();
+      const result = [];
+      for (const [id, key] of pairs) {
+        const el = document.getElementById(id);
+        const value = el ? el.value.trim() : '';
+        if (value !== '' && !seen.has(key)) {
+          seen.add(key);
+          result.push(`${key}=${value}`);
+        }
+      }
+      return result;
+    }
+
+    function payload() {
+      const manual = document.getElementById('overrides').value.split('\n').map(v => v.trim()).filter(Boolean);
+      return {
+        action: document.getElementById('action').value,
+        workload: document.getElementById('workload').value,
+        mode: document.getElementById('mode').value,
+        mpi_processes: Number(document.getElementById('mpi_processes').value || 1),
+        mpi_launcher: document.getElementById('mpi_launcher').value,
+        output_folder: document.getElementById('output_folder').value,
+        overrides: [...formOverrides(), ...manual],
+      };
+    }
+
+    function showError(err) {
+      document.getElementById('message').innerHTML = `<span class="error">${err.message}</span>`;
+    }
+
+    function showTab(name) {
+      for (const key of ['command','logs','yaml','runs','results']) {
+        document.getElementById(`tab-${key}`).classList.toggle('active', key === name);
+        document.getElementById(`panel-${key}`).classList.toggle('active', key === name);
+      }
+    }
+
+    const _charts = {};
+    function makeChart(id, labels, data, color, yLabel) {
+      if (_charts[id]) _charts[id].destroy();
+      _charts[id] = new Chart(document.getElementById(id), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{ label: yLabel, data, backgroundColor: color + 'cc', borderColor: color, borderWidth: 1.5 }]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: false, title: { display: true, text: yLabel } },
+            x: { title: { display: true, text: 'Epoch' } }
+          }
+        }
+      });
+    }
+
+    async function loadResults() {
+      const folder = document.getElementById('results_folder').value.trim();
+      const errEl = document.getElementById('results-error');
+      const contentEl = document.getElementById('results-content');
+      errEl.style.display = 'none';
+      contentEl.style.display = 'none';
+      try {
+        const data = await api(`/api/results?path=${encodeURIComponent(folder || './output')}`);
+        const m = data.summary.metric;
+        const epochs = data.summary.epochs;
+        const epochLabels = Array.from({length: epochs}, (_, i) => `Epoch ${i+1}`);
+
+        document.getElementById('r-au').textContent = m.train_au_mean_percentage != null ? m.train_au_mean_percentage.toFixed(1) : '-';
+        document.getElementById('r-tput').textContent = m.train_throughput_mean_samples_per_second != null ? m.train_throughput_mean_samples_per_second.toFixed(2) : '-';
+        document.getElementById('r-io').textContent = m.train_io_mean_MB_per_second != null ? m.train_io_mean_MB_per_second.toFixed(1) : '-';
+        document.getElementById('r-acc').textContent = data.summary.num_accelerators ?? '-';
+
+        let dur = '-';
+        if (data.per_epoch_stats) {
+          const first = data.per_epoch_stats['1'];
+          const last = data.per_epoch_stats[String(epochs)];
+          if (first && last) {
+            const secs = (new Date(last.end) - new Date(first.start)) / 1000;
+            dur = secs.toFixed(1);
+          }
+        }
+        document.getElementById('r-dur').textContent = dur;
+
+        makeChart('chart-tput', epochLabels, m.train_throughput_samples_per_second, '#245c43', 'samples/s');
+        makeChart('chart-au', epochLabels, m.train_au_percentage, '#3e8060', '%');
+
+        if (data.per_epoch_stats) {
+          const durations = epochLabels.map((_, i) => {
+            const ep = data.per_epoch_stats[String(i+1)];
+            return ep ? parseFloat(ep.duration) : 0;
+          });
+          makeChart('chart-dur', epochLabels, durations, '#e8a87c', 'seconds');
+        }
+
+        if (m.train_io_mean_MB_per_second != null && m.train_throughput_mean_samples_per_second) {
+          const ratio = m.train_io_mean_MB_per_second / m.train_throughput_mean_samples_per_second;
+          const ioPerEpoch = m.train_throughput_samples_per_second.map(s => ratio * s);
+          makeChart('chart-io', epochLabels, ioPerEpoch, '#5b8dd9', 'MB/s');
+        }
+
+        contentEl.style.display = 'block';
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+      }
+    }
+
+    async function loadHealth() {
+      const h = await api('/api/health');
+      const warnings = [];
+      if (!h.in_venv) warnings.push('venv가 활성화되지 않았습니다');
+      if (!h.dlio_benchmark) warnings.push('dlio_benchmark command를 찾지 못했습니다');
+      document.getElementById('health').innerHTML = warnings.length
+        ? `<span class="error">${warnings.join(' / ')}</span><br>python: ${h.python}`
+        : `<span class="ok">환경 OK</span> · python: ${h.python}`;
+    }
+
+    async function init() {
+      try {
+        await loadHealth();
+        const data = await api('/api/workloads');
+        const select = document.getElementById('workload');
+        select.innerHTML = data.workloads.map(name => `<option value="${name}">${name}</option>`).join('');
+        if (data.workloads.includes('unet3d_v100')) select.value = 'unet3d_v100';
+        await previewCommand();
+      } catch (err) { showError(err); }
+    }
+
+    async function previewCommand() {
+      try {
+        const data = await api('/api/preview', {
+          method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload())
+        });
+        document.getElementById('command').textContent = data.command_text;
+        document.getElementById('message').textContent = 'preview 완료';
+        showTab('command');
+      } catch (err) { showError(err); }
+    }
+
+    async function startRun() {
+      try {
+        const data = await api('/api/runs', {
+          method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload())
+        });
+        currentRunId = data.id;
+        document.getElementById('command').textContent = data.command_text;
+        document.getElementById('logs').textContent = '';
+        document.getElementById('message').textContent = `run started: ${data.id}`;
+        showTab('logs');
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(pollRun, 1000);
+        await pollRun();
+      } catch (err) { showError(err); }
+    }
+
+    async function pollRun() {
+      if (!currentRunId) return;
+      try {
+        const data = await api(`/api/runs/${currentRunId}`);
+        document.getElementById('status').textContent = data.status;
+        document.getElementById('logs').textContent = data.logs.join('\n');
+        if (['succeeded','failed'].includes(data.status) && pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+          await loadRuns();
+          if (data.status === 'succeeded') {
+            const folder = document.getElementById('output_folder').value.trim();
+            if (folder) document.getElementById('results_folder').value = folder;
+            showTab('results');
+            await loadResults();
+          }
+        }
+      } catch (err) { showError(err); }
+    }
+
+    async function loadWorkloadYaml() {
+      try {
+        const name = document.getElementById('workload').value;
+        const data = await api(`/api/workloads/${encodeURIComponent(name)}`);
+        document.getElementById('yaml').textContent = data.yaml;
+        showTab('yaml');
+      } catch (err) { showError(err); }
+    }
+
+    async function loadRuns() {
+      const data = await api('/api/runs');
+      document.getElementById('runs').textContent = data.runs.map(run => {
+        const started = run.started_at ? new Date(run.started_at * 1000).toLocaleString() : '-';
+        return `[${run.status}] ${started}\n${run.command_text}\nreturncode=${run.returncode}\nid=${run.id}`;
+      }).join('\n\n');
+    }
+
+    function savePreset() {
+      localStorage.setItem('dlio_gui_preset', JSON.stringify(payload()));
+      document.getElementById('message').textContent = 'preset 저장 완료';
+    }
+
+    function loadPreset() {
+      const raw = localStorage.getItem('dlio_gui_preset');
+      if (!raw) return document.getElementById('message').textContent = '저장된 preset이 없습니다';
+      const p = JSON.parse(raw);
+      for (const id of ['action','workload','mode','mpi_launcher','output_folder']) {
+        if (p[id] !== undefined && document.getElementById(id)) document.getElementById(id).value = p[id];
+      }
+      if (p.mpi_processes !== undefined) document.getElementById('mpi_processes').value = p.mpi_processes;
+      document.getElementById('overrides').value = (p.overrides || []).join('\n');
+      previewCommand();
+    }
+
+    const previewFieldIds = new Set([
+      'action','workload','mode','mpi_processes','mpi_launcher','output_folder',
+      'framework','format','batch_size','epochs','read_threads','num_files_train','num_files_eval',
+      'data_folder','custom_format','record_length','custom_num_files_train','samples_per_file',
+    ]);
+    document.addEventListener('change', event => {
+      if (event.target && previewFieldIds.has(event.target.id)) previewCommand();
+    });
+
+    init();
+  </script>
+</body>
+</html>

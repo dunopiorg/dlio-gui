@@ -1,0 +1,10 @@
+services:
+  dlio-gui:
+    build: .
+    ports:
+      - "7860:7860"
+    command: ["python3", "-m", "dlio_benchmark.gui.server", "--port", "7860"]
+    volumes:
+      - ./output:/workspace/output
+      # 사용자 데이터셋 마운트 (필요 시 주석 해제 후 경로 수정)
+      # - /호스트/데이터경로:/data/my_dataset

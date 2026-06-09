@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="620" viewBox="0 0 760 620" font-family="'Segoe UI', 'Malgun Gothic', sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3e8060"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="760" height="620" fill="#f6f8f5"/>
+  <text x="380" y="38" text-anchor="middle" font-size="22" font-weight="800" fill="#1d2620">DLIO 벤치마크 GUI 시스템 구성도</text>
+
+  <!-- User -->
+  <rect x="230" y="64" width="300" height="72" rx="14" fill="#ffffff" stroke="#d9e2dc" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="380" y="94" text-anchor="middle" font-size="17" font-weight="800" fill="#245c43">사용자 (웹 브라우저)</text>
+  <text x="380" y="118" text-anchor="middle" font-size="14" fill="#66736b">http://&lt;서버 IP&gt;:7860</text>
+
+  <!-- arrow user -> container (HTTP) -->
+  <line x1="380" y1="136" x2="380" y2="178" stroke="#3e8060" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="396" y="162" font-size="13" font-weight="700" fill="#3e8060">HTTP</text>
+
+  <!-- Docker container outer -->
+  <rect x="48" y="182" width="664" height="392" rx="16" fill="#eef4ef" stroke="#245c43" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="70" y="210" font-size="15" font-weight="800" fill="#245c43">Docker Container</text>
+
+  <!-- GUI Server box -->
+  <rect x="96" y="232" width="568" height="118" rx="12" fill="#ffffff" stroke="#d9e2dc" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="380" y="260" text-anchor="middle" font-size="16" font-weight="800" fill="#245c43">DLIO GUI Server  (Python 표준 라이브러리)</text>
+  <text x="380" y="283" text-anchor="middle" font-size="13" fill="#445">gui/server.py · ThreadingHTTPServer</text>
+  <!-- REST API chips -->
+  <g font-size="12" font-weight="700" fill="#24352a">
+    <rect x="120" y="300" width="120" height="30" rx="15" fill="#e9efe9"/><text x="180" y="320" text-anchor="middle">/api/health</text>
+    <rect x="252" y="300" width="120" height="30" rx="15" fill="#e9efe9"/><text x="312" y="320" text-anchor="middle">/api/workloads</text>
+    <rect x="384" y="300" width="100" height="30" rx="15" fill="#e9efe9"/><text x="434" y="320" text-anchor="middle">/api/runs</text>
+    <rect x="496" y="300" width="116" height="30" rx="15" fill="#e9efe9"/><text x="554" y="320" text-anchor="middle">/api/results</text>
+  </g>
+
+  <!-- arrow GUI -> Core (subprocess) -->
+  <line x1="380" y1="350" x2="380" y2="392" stroke="#3e8060" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="396" y="376" font-size="13" font-weight="700" fill="#3e8060">subprocess</text>
+
+  <!-- DLIO Core box -->
+  <rect x="96" y="396" width="568" height="64" rx="12" fill="#245c43" filter="url(#shadow)"/>
+  <text x="380" y="423" text-anchor="middle" font-size="16" font-weight="800" fill="#ffffff">DLIO Core  (dlio_benchmark.main)</text>
+  <text x="380" y="444" text-anchor="middle" font-size="12.5" fill="#d9ffe9">Data Generator · Data Loader · Reader · Framework · Profiler</text>
+
+  <!-- Volume mounts -->
+  <rect x="96" y="486" width="276" height="68" rx="12" fill="#fff5ee" stroke="#e8a87c" stroke-width="1.5"/>
+  <text x="234" y="512" text-anchor="middle" font-size="13.5" font-weight="800" fill="#a05a21">Volume: 결과 출력</text>
+  <text x="234" y="534" text-anchor="middle" font-size="12" fill="#7a5230">./output ↔ /workspace/output</text>
+
+  <rect x="388" y="486" width="276" height="68" rx="12" fill="#fff5ee" stroke="#e8a87c" stroke-width="1.5"/>
+  <text x="526" y="512" text-anchor="middle" font-size="13.5" font-weight="800" fill="#a05a21">Volume: 사용자 데이터셋</text>
+  <text x="526" y="534" text-anchor="middle" font-size="12" fill="#7a5230">/호스트/데이터 ↔ /data/my_dataset</text>
+
+  <!-- dotted links core to volumes -->
+  <line x1="234" y1="460" x2="234" y2="486" stroke="#e8a87c" stroke-width="2" stroke-dasharray="4 4"/>
+  <line x1="526" y1="460" x2="526" y2="486" stroke="#e8a87c" stroke-width="2" stroke-dasharray="4 4"/>
+
+  <text x="380" y="600" text-anchor="middle" font-size="12" fill="#8a958e">외부 의존성 없이 Python 표준 라이브러리 + Docker 만으로 구성</text>
+</svg>
